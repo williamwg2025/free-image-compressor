@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Free Image Compressor - Batch Compress JPG, PNG, WebP Locally</title>
+  <meta name="description" content="Free online batch image compressor. Shrink WebP, PNG, and JPEG files instantly directly in your browser. 100% private, no file uploads.">
+  <!-- Tailwind CSS via Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Styling for image comparison slider */
+    .compare-container {
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      width: 100%;
+      height: 100%;
+    }
+    .compare-after {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 50%;
+      overflow: hidden;
+      border-right: 2px solid #0ea5e9;
+      pointer-events: none;
+    }
+    .compare-overlay-img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 100%;
+      object-fit: contain;
+      max-width: none;
+    }
+    /* Hide range track default styling for slider handle styling */
+    .compare-slider {
+      position: absolute;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      outline: none;
+      margin: 0;
+      top: 0;
+      left: 0;
+      cursor: ew-resize;
+      z-index: 10;
+    }
+    .compare-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #0ea5e9;
+      cursor: ew-resize;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+      border: 3px solid #ffffff;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 18-6-6 6-6M16 6l6 6-6 6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 16px;
+      transition: transform 0.1s ease;
+    }
+    .compare-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+    .compare-slider::-moz-range-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #0ea5e9;
+      cursor: ew-resize;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+      border: 3px solid #ffffff;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 18-6-6 6-6M16 6l6 6-6 6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 16px;
+    }
+    /* Checkerboard pattern for transparent images */
+    .checkerboard {
+      background-color: #1e293b;
+      background-image: linear-gradient(45deg, #0f172a 25%, transparent 25%), linear-gradient(-45deg, #0f172a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #0f172a 75%), linear-gradient(-45deg, transparent 75%, #0f172a 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    }
+  </style>
+</head>
+<body class="min-h-full flex flex-col justify-between font-sans">
+
+  <!-- Main Navigation Header -->
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <!-- Logo Icon -->
+        <span class="p-2 rounded-lg bg-indigo-500/10 text-brand-500 font-extrabold flex items-center justify-center">
+          <svg class="h-6 width-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          </svg>
+        </span>
+        <div>
+          <span class="font-extrabold text-xl bg-gradient-to-r from-brand-500 to-indigo-400 bg-clip-text text-transparent tracking-tight">Free Image Compressor</span>
+          <span class="hidden sm:inline-block ml-2 text-xs text-brand-400 font-bold px-2 py-0.5 rounded-full border border-brand-500/20 bg-slate-950">Bulk Mode</span>
+        </div>
+      </div>
+      <div class="flex items-center space-x-4">
+        <span class="text-slate-400 text-sm flex items-center space-x-1.5 font-medium">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <span>100% Offline Secured</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Google Adsense Placeholder: Top BillBoard -->
+  <div class="max-w-7xl mx-auto px-4 mt-6 w-full text-center">
+    <div class="inline-block w-full max-w-[728px] min-h-[90px] bg-slate-900 border border-dashed border-slate-800 rounded-lg flex flex-col items-center justify-center p-3 text-slate-500 text-xs">
+      <span class="font-bold tracking-wider mb-1">GOOGLE ADSENSE PLACEHOLDER (728x90)</span>
+      <p class="max-w-md mx-auto text-slate-605">Replace this container with your Google Adsense block script to monetize this billboard position.</p>
+    </div>
+  </div>
+
+  <!-- Main Container Workspace -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- Column Left: Settings Panel (4 Col wide on desktop) -->
+      <div class="lg:col-span-4 space-y-6">
+        
+        <!-- Compression Configuration Parameters Panel -->
+        <div class="p-6 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl space-y-6">
+          <div class="pb-4 border-b border-slate-800">
+            <h3 class="font-extrabold text-slate-200 text-base">Global Compressor Control</h3>
+            <p class="text-slate-500 text-xs mt-1">Adjust setting overrides applied to all batch queued items.</p>
+          </div>
+
+          <!-- Format Choice selection -->
+          <div class="space-y-2.5">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">Target Output Format</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-format="original" class="format-btn py-2 px-2 text-xs font-bold rounded-lg border border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 focus:outline-none transition-all duration-150">Original</button>
+              <button type="button" data-format="image/webp" class="format-btn py-2 px-2 text-xs font-bold rounded-lg border border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 focus:outline-none transition-all duration-150">WebP</button>
+              <button type="button" data-format="image/jpeg" class="format-btn py-2 px-2 text-xs font-bold rounded-lg border border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 focus:outline-none transition-all duration-150">JPEG</button>
+              <button type="button" data-format="image/png" class="format-btn py-2 px-2 text-xs font-bold rounded-lg border border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 focus:outline-none transition-all duration-150">Lossy PNG</button>
+            </div>
+          </div>
+
+          <!-- Quality Parameter settings -->
+          <div id="quality-section" class="space-y-2">
+            <div class="flex justify-between text-xs font-bold">
+              <span class="uppercase tracking-wider text-slate-400">Compression Quality</span>
+              <span id="quality-val" class="text-brand-500 font-mono">80%</span>
+            </div>
+            <input type="range" id="input-quality" min="1" max="100" value="80" class="w-full h-1.5 bg-slate-950 rounded-lg appearance-none cursor-pointer accent-brand-500">
+            <p id="quality-hint" class="text-[11px] text-slate-500 leading-normal">Lowering quality drastically decreases optimized sizes while preserving details.</p>
+          </div>
+
+          <!-- Scale factor settings -->
+          <div class="space-y-2.5">
+            <div class="flex justify-between text-xs font-bold">
+              <span class="uppercase tracking-wider text-slate-400">Scale dimensions</span>
+              <span id="scale-val" class="text-brand-500 font-mono">100%</span>
+            </div>
+            <input type="range" id="input-scale" min="10" max="100" value="100" step="5" class="w-full h-1.5 bg-slate-950 rounded-lg appearance-none cursor-pointer accent-brand-500">
+            <div class="flex justify-between text-[10px] text-slate-500 font-medium">
+              <span>10% (Mini)</span>
+              <span>50%</span>
+              <span>100% (Original)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual QA slider panel (Visible when image is loaded/configured) -->
+        <div id="compare-panel" class="hidden bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+          <div class="px-5 py-3 border-b border-slate-800 flex justify-between items-center bg-slate-900/50">
+            <span class="text-xs font-bold text-slate-350 tracking-wide">Image Compare (Selected item)</span>
+            <span id="compare-filename" class="text-xs text-slate-500 max-w-[150px] truncate">Check visual QA</span>
+          </div>
+          
+          <div class="relative w-full aspect-[4/3] max-h-[300px] bg-slate-950 checkerboard flex items-center justify-center p-1">
+            <div id="slider-frame" class="compare-container relative w-full h-full flex items-center justify-center">
+              <!-- Original Image -->
+              <img id="img-original" class="w-full h-full object-contain pointer-events-none select-none" src="" alt="Before">
+              
+              <!-- Optimized Image -->
+              <div id="img-optimized-container" class="compare-after select-none">
+                <img id="img-optimized" class="compare-overlay-img select-none" src="" alt="After">
+              </div>
+              
+              <input type="range" min="0" max="100" value="50" class="compare-slider" id="compare-handle-input">
+            </div>
+          </div>
+
+          <div class="p-3 bg-slate-950/80 border-t border-slate-800 grid grid-cols-2 divide-x divide-slate-850 text-center text-xs">
+            <div>
+              <span class="block text-[9px] font-bold text-slate-500 uppercase tracking-widest">Original Size</span>
+              <strong id="visual-orig-sz" class="text-slate-300">0 KB</strong>
+            </div>
+            <div>
+              <span class="block text-[9px] font-bold text-slate-500 uppercase tracking-widest">Optimized Size</span>
+              <strong id="visual-opt-sz" class="text-emerald-400">0 KB</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Native Ad slot block column left -->
+        <div class="p-4 bg-slate-900/40 border border-slate-800 rounded-2xl flex flex-col items-center justify-center min-h-[180px] text-slate-650 text-[11px] text-center gap-1.5">
+          <span class="font-bold text-slate-500 tracking-wider">ADVERTISEMENT SPONSORSHIP</span>
+          <div class="border border-dashed border-slate-700 w-full p-6 bg-slate-950 rounded text-[10px] text-slate-600">
+            Responsive Ad Block (Auto Layout)
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Column Right: Queue Table Workspace (8 Col wide on desktop) -->
+      <div class="lg:col-span-8 flex flex-col space-y-6">
+
+        <!-- Batch Upload Area Dropzone -->
+        <div id="dropzone" class="relative group border-2 border-dashed border-slate-800 hover:border-brand-500 bg-slate-900/20 hover:bg-slate-900/40 rounded-2xl p-10 text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center min-h-[200px]">
+          <input type="file" id="fileinput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="image/*" multiple="true">
+          
+          <div class="p-3 rounded-full bg-slate-900 border border-slate-800 group-hover:border-brand-500/30 group-hover:scale-105 transition-all duration-150">
+            <svg class="h-8 width-8 text-slate-400 group-hover:text-brand-500 transition-colors" xmlns="http://www.w3.org/2050/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <h3 class="mt-3 text-base font-bold text-slate-200">Drag & drop multiple files to begin</h3>
+          <p class="mt-1 text-xs text-slate-500 max-w-sm">Supports bulk compression of JPG, PNG, WebP locally.</p>
+          
+          <button type="button" class="mt-4 px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white font-medium rounded-lg text-xs transition-colors shadow">
+            Select files to upload
+          </button>
+        </div>
+
+        <!-- Batch Queue Container -->
+        <div id="queue-container" class="hidden bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+          <div class="p-4 border-b border-slate-800 bg-slate-900/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+              <h3 class="font-extrabold text-slate-200 text-base">Optimized File Queue</h3>
+              <p id="queue-stats" class="text-xs text-slate-500 mt-0.5">0 images loaded.</p>
+            </div>
+            <div class="flex items-center space-x-2 w-full sm:w-auto">
+              <button id="btn-download-all" class="flex-grow sm:flex-none inline-flex items-center justify-center px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                Download All (Bulk)
+              </button>
+              <button id="btn-clear" class="px-3 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs text-slate-400 hover:text-slate-200 font-bold rounded-lg transition-colors">
+                Clear All
+              </button>
+            </div>
+          </div>
+
+          <!-- Table Container of loaded files -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-950/60 text-slate-400 font-semibold border-b border-slate-850">
+                  <th class="py-3 px-4 w-12 text-center">Preview</th>
+                  <th class="py-3 px-4">Filename</th>
+                  <th class="py-3 px-4 text-right">Original Size</th>
+                  <th class="py-3 px-4 text-right">Compressed Size</th>
+                  <th class="py-3 px-4 text-right">Savings</th>
+                  <th class="py-3 px-4 text-center">Status</th>
+                  <th class="py-3 px-4 text-center w-24">Action</th>
+                </tr>
+              </thead>
+              <tbody id="queue-list" class="divide-y divide-slate-850 bg-slate-900/10">
+                <!-- Rows injected dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Google Adsense Placeholder: Bottom Leaderboard -->
+  <div class="max-w-7xl mx-auto px-4 mb-8 w-full text-center">
+    <div class="inline-block w-full max-w-[728px] min-h-[90px] bg-slate-900 border border-dashed border-slate-800 rounded-lg flex flex-col items-center justify-center p-3 text-slate-500 text-xs">
+      <span class="font-bold tracking-wider mb-1">GOOGLE ADSENSE PLACEHOLDER (728x90)</span>
+      <p class="max-w-md mx-auto text-slate-600">This bottom slot layout is optimized for an ad banner right before the footer notes.</p>
+    </div>
+  </div>
+
+  <!-- Trust and Explanatory Articles Section to Help SEO Indexing -->
+  <section class="border-t border-slate-900 bg-slate-950/80 py-12 px-4">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 text-slate-400 text-sm">
+      <div class="space-y-3">
+        <h4 class="font-bold text-slate-200 text-base">🛡️ Privacy is Our Priority</h4>
+        <p class="leading-relaxed">
+          None of your photos or sensitive files are stored or uploaded online. The compression algorithm executes directly on your laptop or mobile CPU, keeping files in client-side Memory. Perfect for sensitive documents.
+        </p>
+      </div>
+      <div class="space-y-3">
+        <h4 class="font-bold text-slate-200 text-base">📉 Advanced WebP Encoding</h4>
+        <p class="leading-relaxed">
+          WebP is a modern web format that delivers superior lossless and lossy image compression. Transforming your heavy PNGs and high-res JPG files to WebP can speed up page loading in web apps up to 3x.
+        </p>
+      </div>
+      <div class="space-y-3">
+        <h4 class="font-bold text-slate-200 text-base">🚀 Zero Latency, Zero Costs</h4>
+        <p class="leading-relaxed">
+          Forget about waiting on queues or file download limits. Because there is no back-end API payload transfers, processing executes instantly. Ideal for batch-ready single image adjustments.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footers copyright section details -->
+  <footer class="border-t border-slate-900 bg-slate-950/50 py-6 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+      <p>&copy; 2026 Free Image Compressor. All files processed locally. Created with ❤️ for developer and web tool enthusiasts.</p>
+      <div class="flex space-x-4">
+        <a href="#" class="hover:text-slate-350">Privacy Policy</a>
+        <a href="#" class="hover:text-slate-300">Terms of Use</a>
+        <a href="mailto:support@example.com" class="hover:text-slate-300 font-medium">Contact Feedback</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Script logics implementation -->
+  <script>
+    // State management
+    let activeFiles = []; // Array of { id, file, originalImage, srcUrl, outputFormat, optimizedBlob, optimizedUrl, originalWidth, originalHeight, aspect, status }
+    let globalFormat = 'original'; // 'original', 'image/webp', 'image/jpeg', 'image/png'
+    let globalQuality = 0.80; // 0 to 1 scale
+    let globalScale = 1.00; // 0.1 to 1.00 relative scale
+    let selectedFileId = null;
+
+    // DOM Elements Cache
+    const elDropzone = document.getElementById('dropzone');
+    const elFileInput = document.getElementById('fileinput');
+    const elComparePanel = document.getElementById('compare-panel');
+    const elCompareFilename = document.getElementById('compare-filename');
+    const elImgOriginal = document.getElementById('img-original');
+    const elImgOptimized = document.getElementById('img-optimized');
+    const elImgOptimizedContainer = document.getElementById('img-optimized-container');
+    const elCompareHandleInput = document.getElementById('compare-handle-input');
+    
+    // Stats Elements cache
+    const elQueueContainer = document.getElementById('queue-container');
+    const elQueueStats = document.getElementById('queue-stats');
+    const elQueueList = document.getElementById('queue-list');
+    
+    const elVisualOrigSz = document.getElementById('visual-orig-sz');
+    const elVisualOptSz = document.getElementById('visual-opt-sz');
+
+    // Controls cache
+    const elInputQuality = document.getElementById('input-quality');
+    const elQualityVal = document.getElementById('quality-val');
+    const elInputScale = document.getElementById('input-scale');
+    const elScaleVal = document.getElementById('scale-val');
+    const formatButtons = document.querySelectorAll('.format-btn');
+    
+    const elBtnDownloadAll = document.getElementById('btn-download-all');
+    const elBtnClear = document.getElementById('btn-clear');
+
+    // Drag-and-drop triggers
+    elDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      elDropzone.classList.add('border-brand-500', 'bg-slate-900/40');
+    });
+
+    elDropzone.addEventListener('dragleave', () => {
+      elDropzone.classList.remove('border-brand-500', 'bg-slate-900/40');
+    });
+
+    elDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      elDropzone.classList.remove('border-brand-500', 'bg-slate-900/40');
+      const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+      if (files.length > 0) {
+        handleImageUploads(files);
+      }
+    });
+
+    elFileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
+      if (files.length > 0) {
+        handleImageUploads(files);
+      }
+    });
+
+    // Formatting button action bindings
+    formatButtons.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const fmt = e.target.dataset.format;
+        selectFormatType(fmt);
+      });
+    });
+
+    function selectFormatType(fmt) {
+      globalFormat = fmt;
+      formatButtons.forEach(btn => {
+        if (btn.dataset.format === fmt) {
+          btn.classList.remove('bg-slate-950', 'text-slate-300', 'border-slate-800');
+          btn.classList.add('bg-brand-600', 'text-white', 'border-brand-500');
+        } else {
+          btn.classList.remove('bg-brand-600', 'text-white', 'border-brand-500');
+          btn.classList.add('bg-slate-950', 'text-slate-300', 'border-slate-800');
+        }
+      });
+      // Toggle quality field configuration
+      if (fmt === 'image/png') {
+        document.getElementById('quality-section').classList.add('opacity-40');
+        elInputQuality.disabled = true;
+      } else {
+        document.getElementById('quality-section').classList.remove('opacity-40');
+        elInputQuality.disabled = false;
+      }
+
+      runCompressionBatch();
+    }
+
+    // Debouncing utility runs
+    let debounceTimer;
+    elInputQuality.addEventListener('input', (e) => {
+      const q = e.target.value;
+      elQualityVal.textContent = q + '%';
+      globalQuality = q / 100;
+      
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        runCompressionBatch();
+      }, 150);
+    });
+
+    elInputScale.addEventListener('input', (e) => {
+      const s = e.target.value;
+      elScaleVal.textContent = s + '%';
+      globalScale = s / 100;
+      
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        runCompressionBatch();
+      }, 150);
+    });
+
+    // Dynamic browser image slider adjustment listeners
+    elCompareHandleInput.addEventListener('input', (e) => {
+      const val = e.target.value;
+      elImgOptimizedContainer.style.width = val + '%';
+    });
+
+    // Recalculates aspect preview overlays alignment
+    function adjustPreviewOverlayAlignment() {
+      if (!selectedFileId) return;
+      elImgOptimizedContainer.style.width = elCompareHandleInput.value + '%';
+      setTimeout(() => {
+        const widthVal = elImgOriginal.offsetWidth;
+        const heightVal = elImgOriginal.offsetHeight;
+        if (widthVal > 0) {
+          elImgOptimized.style.width = widthVal + 'px';
+          elImgOptimized.style.height = heightVal + 'px';
+        }
+      }, 50);
+    }
+    window.addEventListener('resize', adjustPreviewOverlayAlignment);
+
+    // Initial files handler logic
+    function handleImageUploads(files) {
+      elQueueContainer.classList.remove('hidden');
+      
+      files.forEach((file, index) => {
+        const fileId = 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        const reader = new FileReader();
+
+        const fileObj = {
+          id: fileId,
+          file: file,
+          originalImage: null,
+          srcUrl: '',
+          optimizedBlob: null,
+          optimizedUrl: '',
+          originalWidth: 0,
+          originalHeight: 0,
+          aspect: 1,
+          status: 'processing'
+        };
+
+        activeFiles.push(fileObj);
+        renderQueueList();
+
+        reader.onload = function(event) {
+          fileObj.srcUrl = event.target.result;
+          const img = new Image();
+          img.onload = function() {
+            fileObj.originalImage = img;
+            fileObj.originalWidth = img.width;
+            fileObj.originalHeight = img.height;
+            fileObj.aspect = img.width / img.height;
+            
+            // Trigger individual compression
+            compressSingleFile(fileObj, () => {
+              if (selectedFileId === null) {
+                selectFileForPreview(fileObj.id);
+              }
+              renderQueueList();
+            });
+          };
+          img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Single item processing logic
+    function compressSingleFile(fileObj, callback) {
+      if (!fileObj.originalImage) return;
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      const targetW = Math.max(1, Math.round(fileObj.originalWidth * globalScale));
+      const targetH = Math.max(1, Math.round(fileObj.originalHeight * globalScale));
+
+      canvas.width = targetW;
+      canvas.height = targetH;
+      ctx.drawImage(fileObj.originalImage, 0, 0, targetW, targetH);
+
+      // Determine correct mime output format
+      let format = globalFormat;
+      if (format === 'original') {
+        format = fileObj.file.type;
+      }
+      if (format === 'lossy png') {
+        format = 'image/png';
+      }
+
+      // Convert canvas elements to Blob to measure actual size
+      canvas.toBlob((blob) => {
+        if (blob) {
+          if (fileObj.optimizedUrl) {
+            URL.revokeObjectURL(fileObj.optimizedUrl);
+          }
+          fileObj.optimizedBlob = blob;
+          fileObj.optimizedUrl = URL.createObjectURL(blob);
+          fileObj.status = 'ready';
+        } else {
+          fileObj.status = 'error';
+        }
+        if (callback) callback();
+      }, format, format === 'image/png' ? undefined : globalQuality);
+    }
+
+    // Execute bulk reprocessing adjustments
+    function runCompressionBatch() {
+      let completedCount = 0;
+      activeFiles.forEach(fileObj => {
+        fileObj.status = 'processing';
+        compressSingleFile(fileObj, () => {
+          completedCount++;
+          if (completedCount === activeFiles.length) {
+            // Once all is completed, updates list and preview components
+            renderQueueList();
+            if (selectedFileId) {
+              updateVisualSlider();
+            }
+          }
+        });
+      });
+      renderQueueList();
+    }
+
+    // Selector update logic
+    function selectFileForPreview(fileId) {
+      selectedFileId = fileId;
+      elComparePanel.classList.remove('hidden');
+      updateVisualSlider();
+
+      // Highlight selected row styling class overrides
+      document.querySelectorAll('#queue-list tr').forEach(row => {
+        if (row.dataset.id === fileId) {
+          row.classList.add('bg-brand-500/10', 'border-brand-500/40');
+        } else {
+          row.classList.remove('bg-brand-500/10', 'border-brand-500/40');
+        }
+      });
+    }
+
+    // Update details displayed inside comparison component
+    function updateVisualSlider() {
+      const fileObj = activeFiles.find(f => f.id === selectedFileId);
+      if (!fileObj || !fileObj.optimizedUrl) return;
+
+      elCompareFilename.textContent = fileObj.file.name;
+      elImgOriginal.src = fileObj.srcUrl;
+      elImgOptimized.src = fileObj.optimizedUrl;
+
+      elVisualOrigSz.textContent = formatBytes(fileObj.file.size);
+      elVisualOptSz.textContent = formatBytes(fileObj.optimizedBlob.size);
+
+      adjustPreviewOverlayAlignment();
+    }
+
+    // Render workspace queue items listing
+    function renderQueueList() {
+      elQueueList.innerHTML = '';
+      elQueueStats.textContent = activeFiles.length + ' images loaded.';
+
+      if (activeFiles.length === 0) {
+        elQueueContainer.classList.add('hidden');
+        elComparePanel.classList.add('hidden');
+        selectedFileId = null;
+        return;
+      }
+
+      activeFiles.forEach(fileObj => {
+        const row = document.createElement('tr');
+        row.dataset.id = fileObj.id;
+        row.className = 'border-b border-slate-850 hover:bg-slate-900/60 transition-colors cursor-pointer ' + (fileObj.id === selectedFileId ? 'bg-brand-500/10' : '');
+        
+        row.addEventListener('click', () => {
+          selectFileForPreview(fileObj.id);
+        });
+
+        // Compute saving stats parameters
+        let sizeText = '-';
+        let savingsText = '-';
+        let savingsBadg = '';
+        if (fileObj.status === 'ready' && fileObj.optimizedBlob) {
+          sizeText = formatBytes(fileObj.optimizedBlob.size);
+          const diff = fileObj.file.size - fileObj.optimizedBlob.size;
+          const pct = Math.max(0, Math.round((diff / fileObj.file.size) * 100));
+          savingsText = pct + '% saved';
+          savingsBadg = '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400">' + savingsText + '</span>';
+        }
+
+        // Status widget representation
+        let statusBadge = '';
+        if (fileObj.status === 'processing') {
+          statusBadge = '<span class="inline-flex items-center text-slate-400 animate-pulse text-[11px]"><svg class="animate-spin -ml-1 mr-1.5 h-3.5 w-3.5 text-brand-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Working</span>';
+        } else if (fileObj.status === 'ready') {
+          statusBadge = '<span class="inline-flex items-center text-emerald-400 font-bold text-[11px]"><svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>Compressed</span>';
+        } else {
+          statusBadge = '<span class="text-rose-500 font-medium text-[11px]">Failed</span>';
+        }
+
+        const thumbnailImg = fileObj.srcUrl ? '<img src="' + fileObj.srcUrl + '" class="w-8 h-8 rounded object-cover mx-auto bg-slate-950 flex-shrink-0" />' : '<div class="w-8 h-8 rounded bg-slate-950 mx-auto flex-shrink-0"></div>';
+
+        row.innerHTML = "\n" +
+"          <td class=\"py-2.5 px-4 text-center\">" + thumbnailImg + "</td>\n" +
+"          <td class=\"py-2.5 px-4 font-semibold text-slate-350 max-w-[180px] truncate\">" + fileObj.file.name + "</td>\n" +
+"          <td class=\"py-2.5 px-4 text-right text-slate-400 font-mono\">" + formatBytes(fileObj.file.size) + "</td>\n" +
+"          <td class=\"py-2.5 px-4 text-right text-slate-200 font-mono font-bold\">" + sizeText + "</td>\n" +
+"          <td class=\"py-2.5 px-4 text-right\">" + savingsBadg + "</td>\n" +
+"          <td class=\"py-2.5 px-4 text-center\">" + statusBadge + "</td>\n" +
+"          <td class=\"py-2.5 px-4 text-center select-none\" onclick=\"event.stopPropagation();\">\n" +
+"            <button class=\"px-2.5 py-1 text-slate-300 hover:text-white bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 font-bold rounded shadow-sm text-[11px] transition-all cursor-pointer\" onclick=\"downloadSingleFile('" + fileObj.id + "')\">\n" +
+"              Download\n" +
+"            </button>\n" +
+"          </td>\n" +
+"        ";
+        elQueueList.appendChild(row);
+      });
+    }
+
+    // Single downloader action
+    window.downloadSingleFile = function(fileId) {
+      const fileObj = activeFiles.find(f => f.id === fileId);
+      if (!fileObj || !fileObj.optimizedBlob) return;
+
+      const link = document.createElement('a');
+      link.href = fileObj.optimizedUrl;
+
+      // Calculate names extension details
+      let extension = 'webp';
+      if (globalFormat === 'image/jpeg') extension = 'jpg';
+      if (globalFormat === 'image/png') extension = 'png';
+      if (globalFormat === 'original') {
+        extension = fileObj.file.name.substring(fileObj.file.name.lastIndexOf('.') + 1);
+      }
+
+      const origName = fileObj.file.name.substring(0, fileObj.file.name.lastIndexOf('.')) || fileObj.file.name;
+      link.download = origName + '-optimized.' + extension;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // Sequence loop batch exporter download all
+    elBtnDownloadAll.addEventListener('click', () => {
+      let delay = 0;
+      activeFiles.forEach(fileObj => {
+        if (fileObj.status === 'ready') {
+          setTimeout(() => {
+            downloadSingleFile(fileObj.id);
+          }, delay);
+          delay += 250; // Delay sequentially to prevent browser popup block prevention
+        }
+      });
+    });
+
+    // Cleanup queue lists
+    elBtnClear.addEventListener('click', () => {
+      activeFiles.forEach(fileObj => {
+        if (fileObj.srcUrl) URL.revokeObjectURL(fileObj.srcUrl);
+        if (fileObj.optimizedUrl) URL.revokeObjectURL(fileObj.optimizedUrl);
+      });
+      activeFiles = [];
+      selectedFileId = null;
+      elFileInput.value = '';
+      renderQueueList();
+    });
+
+    // Helper functions: Size conversions
+    function formatBytes(bytes, decimals = 2) {
+      if (bytes === 0) return '0 Bytes';
+      const k = 1024;
+      const dm = decimals < 0 ? 0 : decimals;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+
+    // Initial setup selection
+    selectFormatType('original');
+  </script>
+</body>
+</html>
